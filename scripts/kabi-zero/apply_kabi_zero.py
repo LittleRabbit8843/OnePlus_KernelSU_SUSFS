@@ -29,3 +29,40 @@ pids_text = pids_text.replace(pids_needle, "\t.legacy_cftypes\t= pids_files,\n",
 open(pids_path, "w", encoding="utf-8", newline="\n").write(pids_text)
 assert ".dfl_cftypes\t= pids_files" not in pids_text
 print("pids v1-only: .dfl_cftypes cleared, .legacy_cftypes preserved")
+
+# Android mounts cpuset with "noprefix" (cpus/mems). runc already handles
+# that, but dockerd sysinfo reads root cpuset.cpus / cpuset.mems. Expose
+# root-only prefixed aliases; child cgroups keep the unprefixed names so
+# runc continues to detect and use noprefix mode.
+cpuset_path = os.path.join(kroot, "kernel/cgroup/cpuset.c")
+cpuset_text = open(cpuset_path, encoding="utf-8").read()
+legacy_start = cpuset_text.index("static struct cftype legacy_files[] = {")
+legacy_end = cpuset_text.index("\n};", legacy_start)
+legacy_block = cpuset_text[legacy_start:legacy_end]
+term = "\n\t{ }\t/* terminate */"
+assert legacy_block.count(term) == 1, "legacy_files terminator unexpected"
+aliases = """
+\t{
+\t\t.name = "cpuset.cpus",
+\t\t.seq_show = cpuset_common_seq_show,
+\t\t.write = cpuset_write_resmask,
+\t\t.max_write_len = (100U + 6 * NR_CPUS),
+\t\t.private = FILE_CPULIST,
+\t\t.flags = CFTYPE_ONLY_ON_ROOT | CFTYPE_NO_PREFIX,
+\t},
+
+\t{
+\t\t.name = "cpuset.mems",
+\t\t.seq_show = cpuset_common_seq_show,
+\t\t.write = cpuset_write_resmask,
+\t\t.max_write_len = (100U + 6 * MAX_NUMNODES),
+\t\t.private = FILE_MEMLIST,
+\t\t.flags = CFTYPE_ONLY_ON_ROOT | CFTYPE_NO_PREFIX,
+\t},
+"""
+legacy_block = legacy_block.replace(term, aliases + term, 1)
+cpuset_text = cpuset_text[:legacy_start] + legacy_block + cpuset_text[legacy_end:]
+open(cpuset_path, "w", encoding="utf-8", newline="\n").write(cpuset_text)
+assert cpuset_text.count('.name = "cpuset.cpus"') == 1
+assert cpuset_text.count('.name = "cpuset.mems"') == 1
+print("cpuset root-only aliases added: cpuset.cpus, cpuset.mems")
