@@ -517,8 +517,8 @@ jobs:
           ')
 
           merged_matrix=$(echo "$merged_matrix" | jq '
-            map(select(.model == "OP-ACE-5-RACE" and .os_version == "A15" and .manifest == "oneplus_ace5_race_v.xml"))
-            | if length != 1 then error("expected exactly 1 OP-ACE-5-RACE A15 config") else .[0] end as $base
+            (map(select(.model == "OP-ACE-5-RACE" and .os_version == "A15" and .manifest == "oneplus_ace5_race_v.xml"))
+            | if length != 1 then error("expected exactly 1 OP-ACE-5-RACE A15 config") else .[0] end) as $base
             | [
                 ($base + {variant: "baseline", extra_config: ""}),
                 ($base + {variant: "pids-only", extra_config: "CONFIG_CGROUP_PIDS=y"}),
