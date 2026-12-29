@@ -78,6 +78,11 @@ inputs:
     required: false
     type: string
     default: "baseline"
+  relax_crc:
+    description: 'Apply surgical check_version CRC-mismatch relaxation'
+    required: false
+    type: string
+    default: "false"
   github_token:
     description: 'GitHub Token'
     required: true
@@ -2442,6 +2447,9 @@ runs:
         fi
 
         
+        if [ "${{ inputs.relax_crc }}" = "true" ]; then
+          python3 "$GITHUB_WORKSPACE/scripts/ace5_relax_version.py" "$COMMON_KERNEL_FOLDER/kernel/module/version.c"
+        fi
         if [ -n "${{ inputs.extra_config }}" ]; then
           echo "Applying variant extra_config: ${{ inputs.extra_config }}"
           for kv in ${{ inputs.extra_config }}; do
@@ -2801,6 +2809,8 @@ runs:
         assert found, "no .BTF section in vmlinux"
         PYEOF
         fi
+        (cd "$COMMON_KERNEL_FOLDER" && git diff -- kernel/module/version.c > "$D/version-relax.diff" || true)
+        sha256sum "$COMMON_KERNEL_FOLDER/kernel/module/version.c" > "$D/version-c-sha256.txt" || true
         grep -E "CONFIG_(CGROUP|CFS_BANDWIDTH|MEMCG|CPUSETS|NF_TABLES|IP6_NF_NAT|BRIDGE_NETFILTER|KSU|SUSFS|MODVERSIONS|LTO_CLANG|FAIR_GROUP_SCHED)" "$O/.config" > "$D/target-config-check.txt" || true
         (cd "$D" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
         ls -la "$D"
