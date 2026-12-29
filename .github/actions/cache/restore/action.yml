@@ -30,8 +30,8 @@ runs:
     - name: Detect and Download Cache
       shell: bash
       env:
-        TARGET_REPO: "${{ github.repository }}"
-        GH_TOKEN: ${{ github.token }}
+        TARGET_REPO: "WildKernels/OnePlus_KernelSU_SUSFS"
+        GH_TOKEN: ""
       run: |
         # Detect and Download Cache
         if [ "${{ inputs.debug }}" = "true" ]; then set -x; fi

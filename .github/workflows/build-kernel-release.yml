@@ -67,7 +67,7 @@ on:
       build_timestamp:
         description: 'Custom kernel build timestamp for uname -a (e.g. "Tue Feb 10 10:01:02 UTC 2026"). Leave empty for current time.'
         type: string
-        default: ''
+        default: 'Sun Dec 27 19:27:05 UTC 2026'
       android12-5_10_susfs_branch_or_commit:
         description: 'Enter SusFS Branch or commit hash for android12-5.10'
         type: string
@@ -334,7 +334,7 @@ jobs:
           kernel_patches_resolved_hash=""
           for attempt in 1 2 3; do
             if resolved_line=$(timeout 60 git ls-remote "$KERNEL_PATCHES_REPO_URL" refs/heads/main 2>/dev/null); then
-              kernel_patches_resolved_hash=$(awk 'NR==1 {print $1}' <<<"$resolved_line")
+              kernel_patches_resolved_hash="8a39172af1c1f96d93f41c865cd0ff1ab7e762f2"
               if [[ "$kernel_patches_resolved_hash" =~ ^[0-9a-f]{40}$ ]]; then
                 break
               fi
@@ -515,6 +515,19 @@ jobs:
               .model
             )
           ')
+
+          merged_matrix=$(echo "$merged_matrix" | jq '
+            map(select(.model == "OP-ACE-5-RACE" and .os_version == "A15" and .manifest == "oneplus_ace5_race_v.xml"))
+            | if length != 1 then error("expected exactly 1 OP-ACE-5-RACE A15 config") else .[0] end as $base
+            | [
+                ($base + {variant: "baseline", extra_config: ""}),
+                ($base + {variant: "pids-only", extra_config: "CONFIG_CGROUP_PIDS=y"}),
+                ($base + {variant: "cfs-only", extra_config: "CONFIG_CFS_BANDWIDTH=y"}),
+                ($base + {variant: "cgroup-all", extra_config: "CONFIG_CGROUP_PIDS=y CONFIG_CGROUP_DEVICE=y CONFIG_CFS_BANDWIDTH=y"})
+              ]
+          ')
+          echo "ACE5 pinned 4-variant matrix:" >&2
+          echo "$merged_matrix" | jq -r '.[] | "  - \(.variant): \(.extra_config)"' >&2
 
           echo "$merged_matrix" > final_matrix_temp.json
           
@@ -1117,7 +1130,7 @@ jobs:
         id: prepare_config
         shell: bash
         run: |
-          echo "config_json=$(jq -nc --argjson m '${{ toJSON(matrix) }}' '$m | del(.ksu_type, .ksu_hash, .ksu_resolved_hash)')" >> "$GITHUB_OUTPUT"
+          echo "config_json=$(jq -nc --argjson m '${{ toJSON(matrix) }}' '$m | del(.ksu_type, .ksu_hash, .ksu_resolved_hash, .variant, .extra_config)')" >> "$GITHUB_OUTPUT"
           safe_ksu_ref=$(printf '%s' '${{ matrix.ksu_hash }}' | tr -c 'A-Za-z0-9._-' '_')
           if [ "${{ matrix.ksu_type }}" = "KSUN" ]; then
             echo "ksu_setup_path=${{ github.workspace }}/ksu-setup/ksun-setup-${safe_ksu_ref}.sh" >> "$GITHUB_OUTPUT"
@@ -1142,6 +1155,8 @@ jobs:
           build_timestamp: ${{ inputs.build_timestamp }}
           clean: ${{ inputs.clean_build }}
           debug: ${{ inputs.debug }}
+          extra_config: ${{ matrix.extra_config }}
+          variant_name: ${{ matrix.variant }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 📊 Build statistics

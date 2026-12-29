@@ -68,6 +68,16 @@ inputs:
     required: false
     type: boolean
     default: false
+  extra_config:
+    description: 'Extra CONFIG_K=V tokens applied to out/.config right before final olddefconfig'
+    required: false
+    type: string
+    default: ""
+  variant_name:
+    description: 'Variant label for unique artifact names'
+    required: false
+    type: string
+    default: "baseline"
   github_token:
     description: 'GitHub Token'
     required: true
@@ -2432,7 +2442,23 @@ runs:
         fi
 
         
+        if [ -n "${{ inputs.extra_config }}" ]; then
+          echo "Applying variant extra_config: ${{ inputs.extra_config }}"
+          for kv in ${{ inputs.extra_config }}; do
+            key="${kv%%=*}"; val="${kv#*=}"
+            key_nocfg="${key#CONFIG_}"
+            if [ "$val" = "y" ]; then
+              scripts/config --file "$OUT/.config" -e "$key_nocfg"
+            elif [ "$val" = "n" ]; then
+              scripts/config --file "$OUT/.config" -d "$key_nocfg"
+            else
+              scripts/config --file "$OUT/.config" --set-str "$key_nocfg" "$val"
+            fi
+          done
+        fi
+
         make LD="$COMMON_KERNEL_FOLDER/ld-wrapper" HOSTLD="$COMMON_KERNEL_FOLDER/ld-wrapper" O="$OUT" olddefconfig
+        make LD="$COMMON_KERNEL_FOLDER/ld-wrapper" HOSTLD="$COMMON_KERNEL_FOLDER/ld-wrapper" O="$OUT" savedefconfig
         
         KCFLAGS="$KCFLAGS -Wno-error -pipe ${KCFLAGS_EXTRA}"
         KCPPFLAGS="$KCPPFLAGS -DCONFIG_OPTIMIZE_INLINING"
@@ -2605,7 +2631,7 @@ runs:
       if: ${{ always() && !cancelled() && steps.build_kernel_step.conclusion == 'success' }}
       uses: actions/upload-artifact@v7
       with:
-        name: abi-${{ env.OP_MODEL }}_${{ env.OP_OS_VERSION }}.tar.gz
+        name: abi-${{ env.OP_MODEL }}_${{ env.OP_OS_VERSION }}-${{ inputs.variant_name }}.tar.gz
         path: ${{ env.ARTIFACTS_FOLDER }}/abi-${{ env.OP_MODEL }}_${{ env.OP_OS_VERSION }}.tar.gz
         archive: false
         compression-level: 0
@@ -2738,6 +2764,55 @@ runs:
         echo "   - SHA256: $IMG_SHA256"
         echo "   - Build time: ${BUILD_TIME}s"
         echo "::endgroup::"
+
+    - name: Dump reproducibility and ABI artifacts (ACE5)
+      if: ${{ success() }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        D="$GITHUB_WORKSPACE/ace5-dump"
+        mkdir -p "$D"
+        O="$COMMON_KERNEL_FOLDER/out"
+        cp "$O/arch/arm64/boot/Image" "$D/Image"
+        cp "$O/.config" "$D/config"
+        [ -f "$O/defconfig" ] && cp "$O/defconfig" "$D/defconfig"
+        if [ -f "$O/Module.symvers" ]; then cp "$O/Module.symvers" "$D/Module.symvers"; fi
+        if [ -f "$O/vmlinux.symvers" ]; then cp "$O/vmlinux.symvers" "$D/vmlinux.symvers"; fi
+        [ -f "$O/System.map" ] && cp "$O/System.map" "$D/System.map"
+        [ -f "$COMMON_KERNEL_FOLDER/build.log" ] && cp "$COMMON_KERNEL_FOLDER/build.log" "$D/build.log"
+        if [ -f "$O/vmlinux" ]; then
+          python3 - "$O/vmlinux" "$D/vmlinux.btf" <<'PYEOF'
+        import struct, sys
+        data = open(sys.argv[1], "rb").read()
+        shoff = struct.unpack_from("<Q", data, 0x28)[0]
+        shentsize, shnum, shstrndx = struct.unpack_from("<HHH", data, 0x3a)
+        shstr_off = struct.unpack_from("<Q", data, shoff + shstrndx * shentsize + 24)[0]
+        found = False
+        for i in range(shnum):
+            base = shoff + i * shentsize
+            noff = struct.unpack_from("<I", data, base)[0]
+            end = data.find(b"\0", shstr_off + noff)
+            if data[shstr_off + noff:end] == b".BTF":
+                off, size = struct.unpack_from("<QQ", data, base + 24)
+                open(sys.argv[2], "wb").write(data[off:off + size])
+                print("extracted .BTF bytes:", size, data[off:off + 4].hex())
+                found = True
+                break
+        assert found, "no .BTF section in vmlinux"
+        PYEOF
+        fi
+        grep -E "CONFIG_(CGROUP|CFS_BANDWIDTH|MEMCG|CPUSETS|NF_TABLES|IP6_NF_NAT|BRIDGE_NETFILTER|KSU|SUSFS|MODVERSIONS|LTO_CLANG|FAIR_GROUP_SCHED)" "$O/.config" > "$D/target-config-check.txt" || true
+        (cd "$D" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+        ls -la "$D"
+
+    - name: Upload ACE5 dump
+      if: ${{ success() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ace5-dump-${{ inputs.variant_name }}
+        path: ${{ github.workspace }}/ace5-dump
+        compression-level: 6
+        retention-days: 7
 
     - name: Create Kernel ZIP
       id: create_zip
@@ -2963,7 +3038,7 @@ runs:
       if: success() && steps.create_zip.conclusion == 'success'
       uses: actions/upload-artifact@v7
       with:
-        name: ${{ env.ZIP_NAME }}
+        name: ${{ env.ZIP_NAME }}-${{ inputs.variant_name }}
         path: ${{ env.ARTIFACTS_FOLDER }}/${{ env.ZIP_NAME }}
         archive: false
         compression-level: 0
@@ -2981,13 +3056,13 @@ runs:
 
     - name: 📥 Checkout Code
       uses: actions/checkout@v6
-      if: always() && steps.build_kernel_step.conclusion == 'success'
+      if: false
       with:
         path: main-source
         fetch-depth: 1
 
     - name: Save ccache cache
-      if: always() && steps.build_kernel_step.conclusion == 'success'
+      if: false
       uses: ./action-source/.github/actions/cache/save
       with:
         cache_path: ${{ env.CCACHE_DIR }}
