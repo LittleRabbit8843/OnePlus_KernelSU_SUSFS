@@ -78,8 +78,8 @@ inputs:
     required: false
     type: string
     default: "baseline"
-  relax_crc:
-    description: 'Apply surgical check_version CRC-mismatch relaxation'
+  kabi_zero:
+    description: 'Apply ACE5 kABI-zero cgroup layout & CRC preservation patch'
     required: false
     type: string
     default: "false"
@@ -2447,8 +2447,13 @@ runs:
         fi
 
         
-        if [ "${{ inputs.relax_crc }}" = "true" ]; then
-          python3 "$GITHUB_WORKSPACE/scripts/ace5_relax_version.py" "$COMMON_KERNEL_FOLDER/kernel/module/version.c"
+        if [ "${{ inputs.kabi_zero }}" = "true" ]; then
+          KABI_SCRIPT="$GITHUB_WORKSPACE/scripts/kabi-zero/apply_kabi_zero.py"
+          if [ ! -f "$KABI_SCRIPT" ]; then
+            KABI_SCRIPT="$GITHUB_WORKSPACE/action-source/scripts/kabi-zero/apply_kabi_zero.py"
+          fi
+          echo "Applying ACE5 kabi-zero patch via $KABI_SCRIPT..."
+          python3 "$KABI_SCRIPT" "$COMMON_KERNEL_FOLDER"
         fi
         if [ -n "${{ inputs.extra_config }}" ]; then
           echo "Applying variant extra_config: ${{ inputs.extra_config }}"
@@ -2809,8 +2814,10 @@ runs:
         assert found, "no .BTF section in vmlinux"
         PYEOF
         fi
-        (cd "$COMMON_KERNEL_FOLDER" && git diff -- kernel/module/version.c > "$D/version-relax.diff" || true)
-        sha256sum "$COMMON_KERNEL_FOLDER/kernel/module/version.c" > "$D/version-c-sha256.txt" || true
+        (cd "$COMMON_KERNEL_FOLDER" && git diff --exit-code -- kernel/module/version.c)
+        sha256sum "$COMMON_KERNEL_FOLDER/kernel/module/version.c" > "$D/version-c-sha256.txt"
+        grep -q "^59e095d2e241f81f9148ace8e62a557376ec74f904a349f27aa1504737165ac0 " "$D/version-c-sha256.txt"
+        (cd "$D" && sha256sum Image > Image.sha256)
         grep -E "CONFIG_(CGROUP|CFS_BANDWIDTH|MEMCG|CPUSETS|NF_TABLES|IP6_NF_NAT|BRIDGE_NETFILTER|KSU|SUSFS|MODVERSIONS|LTO_CLANG|FAIR_GROUP_SCHED)" "$O/.config" > "$D/target-config-check.txt" || true
         (cd "$D" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
         ls -la "$D"

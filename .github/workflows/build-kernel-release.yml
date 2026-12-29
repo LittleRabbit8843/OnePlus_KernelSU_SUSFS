@@ -520,11 +520,10 @@ jobs:
             (map(select(.model == "OP-ACE-5-RACE" and .os_version == "A15" and .manifest == "oneplus_ace5_race_v.xml"))
             | if length != 1 then error("expected exactly 1 OP-ACE-5-RACE A15 config") else .[0] end) as $base
             | [
-                ($base + {variant: "pids-device-crc-relax", extra_config: "CONFIG_CGROUP_PIDS=y CONFIG_CGROUP_DEVICE=y", relax_crc: "true"}),
-                ($base + {variant: "pids-only-crc-relax", extra_config: "CONFIG_CGROUP_PIDS=y", relax_crc: "true"})
+                ($base + {variant: "pids-device-kabi-zero", extra_config: "CONFIG_CGROUP_PIDS=y CONFIG_CGROUP_DEVICE=y", kabi_zero: "true"})
               ]
           ')
-          echo "ACE5 pinned 4-variant matrix:" >&2
+          echo "ACE5 pinned Batch 4 kabi-zero matrix:" >&2
           echo "$merged_matrix" | jq -r '.[] | "  - \(.variant): \(.extra_config)"' >&2
 
           echo "$merged_matrix" > final_matrix_temp.json
@@ -1128,7 +1127,7 @@ jobs:
         id: prepare_config
         shell: bash
         run: |
-          echo "config_json=$(jq -nc --argjson m '${{ toJSON(matrix) }}' '$m | del(.ksu_type, .ksu_hash, .ksu_resolved_hash, .variant, .extra_config, .relax_crc)')" >> "$GITHUB_OUTPUT"
+          echo "config_json=$(jq -nc --argjson m '${{ toJSON(matrix) }}' '$m | del(.ksu_type, .ksu_hash, .ksu_resolved_hash, .variant, .extra_config, .kabi_zero)')" >> "$GITHUB_OUTPUT"
           safe_ksu_ref=$(printf '%s' '${{ matrix.ksu_hash }}' | tr -c 'A-Za-z0-9._-' '_')
           if [ "${{ matrix.ksu_type }}" = "KSUN" ]; then
             echo "ksu_setup_path=${{ github.workspace }}/ksu-setup/ksun-setup-${safe_ksu_ref}.sh" >> "$GITHUB_OUTPUT"
@@ -1155,7 +1154,7 @@ jobs:
           debug: ${{ inputs.debug }}
           extra_config: ${{ matrix.extra_config }}
           variant_name: ${{ matrix.variant }}
-          relax_crc: ${{ matrix.relax_crc }}
+          kabi_zero: ${{ matrix.kabi_zero }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: 📊 Build statistics

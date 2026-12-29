@@ -1,0 +1,45 @@
+{
+  "files": [
+    {
+      "path": "include/linux/cgroup_subsys.h",
+      "orig_sha256": "6bfb6da107b4f67e8bfc86002ac8066c3c41141dc9e3804c1ee9cabdbfdd2c9c",
+      "new_sha256": "ed134c3c8db27e50c0570bc8ca4e49413c0e60a06857ed85fb3cbe3df295bb40"
+    },
+    {
+      "path": "include/linux/cgroup-defs.h",
+      "orig_sha256": "7a68169d9423233741983c1bb350a6f9f585003f7f5289a2cbb79da5a5fe190f",
+      "new_sha256": "4c4f1d88db49f0692082326adb1866f914c2469250fa5b80ab1e729083565181"
+    },
+    {
+      "path": "include/linux/cgroup.h",
+      "orig_sha256": "0e39ef1f2d98f8b0d60fc14bb1a4c32ae26ab4b55ca95ed95f4e768bb45d3649",
+      "new_sha256": "87a6468d69d5b34956cb2eb4e725f54c3b64e967a0c56567fcbdf0068b83c8bd"
+    },
+    {
+      "path": "kernel/cgroup/cgroup-internal.h",
+      "orig_sha256": "58c218d56d637306f9d2a7c56122746297b9b80330cc55fa3261254d805ccc24",
+      "new_sha256": "171bffaf54b8cd953324d95ddd8875d1abc7c14f0c84f05befeab627de19b455"
+    },
+    {
+      "path": "kernel/cgroup/cgroup.c",
+      "orig_sha256": "66cf12e56908d73995457c3a49db96bd1d2e0138ea1204e1bd2e7218aa625026",
+      "new_sha256": "da1e686b7b539759c951cc9f1c5b7859cf14d9bff1f71059628b0818aaafbf6e"
+    },
+    {
+      "path": "kernel/cgroup/cgroup-v1.c",
+      "orig_sha256": "fee373e4fbc34a12b19f802bf5c3f8232a6cdf282f6a8daf7bd8c43279e91be5",
+      "new_sha256": "f1bacbb522fbd640589e4819a36e65c543fdc3f1ee5da7f8bcbfc011d993539f"
+    },
+    {
+      "path": "kernel/cgroup/pids.c",
+      "orig_sha256": "a2d0e83a4a334429beed5f8e1f8aa8d7f74092d4e408d11e40fcae2ea8bc9521",
+      "new_sha256": "088fcf20d12780b4b5994d6c084b2604237c940d2dc21c6e1a908628a167ed5c"
+    },
+    {
+      "path": "kernel/cgroup/debug.c",
+      "orig_sha256": "0d0f2b5e95d7c7ba558b1f4e37cb730f7ff933686c0b7ccb39ceb62fc0cb68c4",
+      "new_sha256": "b728a73d1accb0baadf2f79859eb0b5d1e9e6f2eba49d216cac5216567be40ba"
+    }
+  ],
+  "version_c_sha256": "59e095d2e241f81f9148ace8e62a557376ec74f904a349f27aa1504737165ac0"
+}
