@@ -520,7 +520,7 @@ jobs:
             (map(select(.model == "OP-ACE-5-RACE" and .os_version == "A15" and .manifest == "oneplus_ace5_race_v.xml"))
             | if length != 1 then error("expected exactly 1 OP-ACE-5-RACE A15 config") else .[0] end) as $base
             | [
-                ($base + {variant: "pids-device-kabi-zero", extra_config: "CONFIG_CGROUP_PIDS=y CONFIG_CGROUP_DEVICE=y", kabi_zero: "true"})
+                ($base + {variant: "pids-device-kabi-v1only", extra_config: "CONFIG_CGROUP_PIDS=y CONFIG_CGROUP_DEVICE=y", kabi_zero: "true"})
               ]
           ')
           echo "ACE5 pinned Batch 4 kabi-zero matrix:" >&2
